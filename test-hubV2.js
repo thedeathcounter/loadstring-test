@@ -1,19 +1,18 @@
 (() => {
-  // Evita duplicar o painel se o script for chamado novamente
   const idExistente = document.getElementById("meu-painel-flutuante");
   if (idExistente) idExistente.remove();
 
-  // 1. Container principal da janela
+  // 1. Container principal
   const painel = document.createElement("div");
   painel.id = "meu-painel-flutuante";
   Object.assign(painel.style, {
     position: "fixed",
-    top: "20px",
-    right: "20px",
-    width: "270px",
+    top: "60px",
+    left: "20px",
+    width: "260px",
     backgroundColor: "#1e1e2e",
     color: "#ffffff",
-    fontFamily: "Segoe UI, Roboto, sans-serif",
+    fontFamily: "sans-serif",
     borderRadius: "10px",
     boxShadow: "0 10px 30px rgba(0,0,0,0.6)",
     border: "1px solid #313244",
@@ -23,33 +22,31 @@
     webkitUserSelect: "none"
   });
 
-  // 2. Barra superior (Área de arraste com o nome do Hub)
+  // 2. Barra superior (Área de arraste)
   const cabecalho = document.createElement("div");
   Object.assign(cabecalho.style, {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: "10px 14px",
+    padding: "12px 14px",
     backgroundColor: "#181825",
     cursor: "grab",
     borderBottom: "1px solid #313244",
-    touchAction: "none" // Impede que a página role no celular ao arrastar o cabeçalho
+    touchAction: "none" // Obrigatório para Pointer Events funcionarem no celular
   });
 
   const titulo = document.createElement("span");
-  titulo.innerText = "Meu Hub UI";
+  titulo.innerText = "Meu Hub UI v2";
   Object.assign(titulo.style, {
     fontWeight: "bold",
     fontSize: "14px",
-    pointerEvents: "none" // Garante que tocar no texto acione o arraste do cabeçalho
+    pointerEvents: "none"
   });
 
-  // Botões de Minimizar e Fechar
   const botoesBox = document.createElement("div");
   Object.assign(botoesBox.style, {
     display: "flex",
-    gap: "10px",
-    alignItems: "center"
+    gap: "10px"
   });
 
   const estiloBotaoTopo = {
@@ -59,13 +56,12 @@
     fontSize: "16px",
     fontWeight: "bold",
     cursor: "pointer",
-    width: "24px",
-    height: "24px",
-    borderRadius: "5px",
+    width: "28px",
+    height: "28px",
+    borderRadius: "6px",
     display: "flex",
     alignItems: "center",
-    justifyContent: "center",
-    lineHeight: "1"
+    justifyContent: "center"
   };
 
   const btnMinimizar = document.createElement("button");
@@ -79,7 +75,7 @@
   botoesBox.append(btnMinimizar, btnFechar);
   cabecalho.append(titulo, botoesBox);
 
-  // 3. Corpo / Conteúdo do painel
+  // 3. Corpo do painel
   const conteudo = document.createElement("div");
   Object.assign(conteudo.style, {
     padding: "14px",
@@ -89,12 +85,11 @@
   });
 
   const texto = document.createElement("p");
-  texto.innerText = "Arraste pela barra superior para mover a janela livremente.";
+  texto.innerText = "Arraste aqui pela barra superior para mover.";
   Object.assign(texto.style, {
     margin: "0",
     fontSize: "12px",
-    color: "#a6adc8",
-    lineHeight: "1.4"
+    color: "#a6adc8"
   });
 
   const btnAcao = document.createElement("button");
@@ -106,66 +101,54 @@
     border: "none",
     borderRadius: "6px",
     fontWeight: "bold",
-    fontSize: "13px",
     cursor: "pointer"
   });
 
-  btnAcao.onclick = () => {
-    alert("Ação executada pelo Hub!");
-  };
+  btnAcao.onclick = () => alert("Ação executada!");
 
   conteudo.append(texto, btnAcao);
   painel.append(cabecalho, conteudo);
   document.body.appendChild(painel);
 
-  // ==========================================
-  // MINIMIZAR E FECHAR
-  // ==========================================
+  // Minimizar e Fechar
   let minimizado = false;
-  btnMinimizar.onclick = (e) => {
-    e.stopPropagation();
+  btnMinimizar.onpointerdown = (e) => e.stopPropagation();
+  btnMinimizar.onclick = () => {
     minimizado = !minimizado;
     conteudo.style.display = minimizado ? "none" : "flex";
     cabecalho.style.borderBottom = minimizado ? "none" : "1px solid #313244";
     btnMinimizar.innerText = minimizado ? "+" : "−";
   };
 
-  btnFechar.onclick = (e) => {
-    e.stopPropagation();
-    painel.remove();
-  };
+  btnFechar.onpointerdown = (e) => e.stopPropagation();
+  btnFechar.onclick = () => painel.remove();
 
   // ==========================================
-  // SISTEMA DE ARRASTE (PC + CELULAR)
+  // SISTEMA DE ARRASTE UNIFICADO (POINTER EVENTS)
   // ==========================================
   let arrastando = false;
   let offsetX = 0;
   let offsetY = 0;
 
-  function iniciarArrasto(clientX, clientY, target) {
-    // Ignora se o toque/clique foi nos botões de minimizar ou fechar
-    if (target === btnMinimizar || target === btnFechar) return;
-
+  cabecalho.addEventListener("pointerdown", (e) => {
+    if (e.target === btnMinimizar || e.target === btnFechar) return;
+    
     arrastando = true;
     cabecalho.style.cursor = "grabbing";
+    // Prende o dedo/mouse ao cabeçalho mesmo se deslizar rápido para fora dele
+    cabecalho.setPointerCapture(e.pointerId);
 
     const rect = painel.getBoundingClientRect();
-    offsetX = clientX - rect.left;
-    offsetY = clientY - rect.top;
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+  });
 
-    // Converte 'right' para 'left' no primeiro movimento para evitar saltos
-    painel.style.left = `${rect.left}px`;
-    painel.style.top = `${rect.top}px`;
-    painel.style.right = "auto";
-  }
-
-  function moverJanela(clientX, clientY) {
+  cabecalho.addEventListener("pointermove", (e) => {
     if (!arrastando) return;
 
-    let novoX = clientX - offsetX;
-    let novoY = clientY - offsetY;
+    let novoX = e.clientX - offsetX;
+    let novoY = e.clientY - offsetY;
 
-    // Trava para a janela não sair para fora das bordas da tela
     const maxX = window.innerWidth - painel.offsetWidth;
     const maxY = window.innerHeight - painel.offsetHeight;
 
@@ -174,41 +157,19 @@
 
     painel.style.left = `${novoX}px`;
     painel.style.top = `${novoY}px`;
-  }
+  });
 
-  function pararArrasto() {
+  const finalizarArrasto = (e) => {
     if (!arrastando) return;
     arrastando = false;
     cabecalho.style.cursor = "grab";
-  }
+    if (cabecalho.hasPointerCapture(e.pointerId)) {
+      cabecalho.releasePointerCapture(e.pointerId);
+    }
+  };
 
-  // --- Eventos de Mouse (PC) ---
-  cabecalho.addEventListener("mousedown", (e) => {
-    if (e.button !== 0) return; // Apenas botão esquerdo do mouse
-    iniciarArrasto(e.clientX, e.clientY, e.target);
-  });
-
-  window.addEventListener("mousemove", (e) => {
-    moverJanela(e.clientX, e.clientY);
-  });
-
-  window.addEventListener("mouseup", pararArrasto);
-
-  // --- Eventos de Toque (Celular / Tablet) ---
-  cabecalho.addEventListener("touchstart", (e) => {
-    if (e.touches.length > 1) return;
-    const toque = e.touches[0];
-    iniciarArrasto(toque.clientX, toque.clientY, e.target);
-  }, { passive: true });
-
-  window.addEventListener("touchmove", (e) => {
-    if (!arrastando) return;
-    // Evita que a tela do navegador role enquanto arrasta o painel
-    if (e.cancelable) e.preventDefault();
-    const toque = e.touches[0];
-    moverJanela(toque.clientX, toque.clientY);
-  }, { passive: false });
-
-  window.addEventListener("touchend", pararArrasto);
-  window.addEventListener("touchcancel", pararArrasto);
+  cabecalho.addEventListener("pointerup", finalizarArrasto);
+  cabecalho.addEventListener("pointercancel", finalizarArrasto);
 })();
+
+
